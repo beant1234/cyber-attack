@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>3D Hacker vs User Cyber Simulation</title>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    overflow:hidden;
+    background:linear-gradient(to right,#000000,#0f2027,#203a43);
+    font-family:Consolas, monospace;
+}
+
+/* Cyber Grid */
+
+body::before{
+    content:"";
+    position:absolute;
+    width:100%;
+    height:100%;
+    background-image:
+    linear-gradient(rgba(0,255,0,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,255,0,0.05) 1px, transparent 1px);
+    background-size:40px 40px;
+    z-index:-1;
+}
+
+/* LEFT PANEL */
+
+#panel{
+    position:absolute;
+    top:20px;
+    left:20px;
+    width:340px;
+    background:rgba(0,0,0,0.85);
+    border:2px solid #00ff88;
+    padding:20px;
+    color:#00ff88;
+    z-index:100;
+    box-shadow:0 0 20px #00ff88;
+}
+
+#panel h1{
+    font-size:24px;
+    margin-bottom:15px;
+}
+
+button{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border:none;
+    background:#00ff88;
+    color:black;
+    font-weight:bold;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+button:hover{
+    background:red;
+    color:white;
+}
+
+.status{
+    margin-top:15px;
+    line-height:2;
+}
+
+.red{
+    color:red;
+}
+
+.green{
+    color:lime;
+}
+
+.orange{
+    color:orange;
+}
+
+#logs{
+    margin-top:20px;
+    height:220px;
+    overflow-y:auto;
+    background:#111;
+    padding:10px;
+    border:1px solid #00ff88;
+    font-size:13px;
+}
+
+.alert{
+    color:red;
+}
+
+.success{
+    color:yellow;
+}
+
+/* RIGHT INFO PANEL */
+
+#requestPanel{
+    position:absolute;
+    right:20px;
+    top:20px;
+    width:320px;
+    background:rgba(0,0,0,0.85);
+    border:2px solid cyan;
+    padding:20px;
+    color:white;
+    z-index:100;
+    box-shadow:0 0 20px cyan;
+}
+
+#requestPanel h2{
+    color:cyan;
+    margin-bottom:15px;
+}
+
+.requestBox{
+    background:#111;
+    padding:15px;
+    margin-top:10px;
+    border-left:5px solid cyan;
+}
+
+canvas{
+    display:block;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- LEFT PANEL -->
+
+<div id="panel">
+
+    <h1>CYBER ATTACK CONTROL</h1>
+
+    <button onclick="startAttack()">
+        Start Malware Attack
+    </button>
+
+    <button onclick="startPhishing()">
+        Send Phishing Request
+    </button>
+
+    <button onclick="activateFirewall()">
+        Activate Firewall
+    </button>
+
+    <button onclick="resetSimulation()">
+        Reset Simulation
+    </button>
+
+    <div class="status">
+
+        Firewall :
+        <span id="firewallStatus" class="red">
+            OFF
+        </span>
+
+        <br>
+
+        Threat Level :
+        <span id="threatLevel" class="green">
+            LOW
+        </span>
+
+        <br>
+
+        Request Status :
+        <span id="requestStatus" class="green">
+            WAITING
+        </span>
+
+        <br>
+
+        Data Status :
+        <span id="dataStatus" class="green">
+            SECURE
+        </span>
+
+    </div>
+
+    <div id="logs">
+
+        [SYSTEM] Monitoring Started...
+
+    </div>
+
+</div>
+
+<!-- RIGHT PANEL -->
+
+<div id="requestPanel">
+
+    <h2>LIVE REQUEST FLOW</h2>
+
+    <div class="requestBox">
+        <strong>Hacker Side:</strong>
+        <p id="hackerView">
+            Idle...
+        </p>
+    </div>
+
+    <div class="requestBox">
+        <strong>Router / Firewall:</strong>
+        <p id="routerView">
+            Monitoring traffic...
+        </p>
+    </div>
+
+    <div class="requestBox">
+        <strong>User Side:</strong>
+        <p id="userView">
+            Secure connection...
+        </p>
+    </div>
+
+</div>
+
+<!-- THREE JS -->
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+
+<script>
+
+/* ---------------- VARIABLES ---------------- */
+
+let firewallEnabled = false;
+let attackStarted = false;
+
+/* ---------------- LOGS ---------------- */
+
+function addLog(message,className=""){
+
+    const logs = document.getElementById("logs");
+
+    let log = document.createElement("div");
+
+    log.classList.add(className);
+
+    let time = new Date().toLocaleTimeString();
+
+    log.innerHTML = "["+time+"] "+message;
+
+    logs.appendChild(log);
+
+    logs.scrollTop = logs.scrollHeight;
+}
+
+/* ---------------- UPDATE PANELS ---------------- */
+
+function updateViews(hacker,router,user){
+
+    document.getElementById("hackerView").innerHTML = hacker;
+
+    document.getElementById("routerView").innerHTML = router;
+
+    document.getElementById("userView").innerHTML = user;
+}
+
+/* ---------------- THREE JS SCENE ---------------- */
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color(0x050505);
+
+/* CAMERA */
+
+const camera = new THREE.PerspectiveCamera(
+75,
+window.innerWidth/window.innerHeight,
+0.1,
+1000
+);
+
+camera.position.z = 18;
+
+/* RENDERER */
+
+const renderer = new THREE.WebGLRenderer({
+    antialias:true
+});
+
+renderer.setSize(
+window.innerWidth,
+window.innerHeight
+);
+
+document.body.appendChild(renderer.domElement);
+
+/* LIGHT */
+
+const light = new THREE.PointLight(0x00ff88,5);
+
+light.position.set(10,10,10);
+
+scene.add(light);
+
+/* HACKER SYSTEM */
+
+const hacker =
+new THREE.Mesh(
+
+new THREE.BoxGeometry(2,2,2),
+
+new THREE.MeshPhongMaterial({
+    color:0xff0000
+})
+
+);
+
+hacker.position.x = -10;
+
+scene.add(hacker);
+
+/* ROUTER */
+
+const router =
+new THREE.Mesh(
+
+new THREE.CylinderGeometry(1,1,2,32),
+
+new THREE.MeshPhongMaterial({
+    color:0xffff00
+})
+
+);
+
+scene.add(router);
+
+/* USER SYSTEM */
+
+const user =
+new THREE.Mesh(
+
+new THREE.BoxGeometry(2,2,2),
+
+new THREE.MeshPhongMaterial({
+    color:0x00ff88
+})
+
+);
+
+user.position.x = 10;
+
+scene.add(user);
+
+/* FIREWALL SHIELD */
+
+const firewallShield =
+new THREE.Mesh(
+
+new THREE.TorusGeometry(2,0.2,16,100),
+
+new THREE.MeshBasicMaterial({
+    color:0x00ffff
+})
+
+);
+
+firewallShield.visible = false;
+
+scene.add(firewallShield);
+
+/* NETWORK LINE */
+
+const points = [];
+
+points.push(
+new THREE.Vector3(-10,0,0)
+);
+
+points.push(
+new THREE.Vector3(10,0,0)
+);
+
+const line =
+new THREE.Line(
+
+new THREE.BufferGeometry().setFromPoints(points),
+
+new THREE.LineBasicMaterial({
+    color:0x00ffff
+})
+
+);
+
+scene.add(line);
+
+/* DATA PACKET */
+
+const packet =
+new THREE.Mesh(
+
+new THREE.SphereGeometry(0.4,32,32),
+
+new THREE.MeshBasicMaterial({
+    color:0xff00ff
+})
+
+);
+
+packet.position.x = -10;
+
+scene.add(packet);
+
+/* ---------------- ATTACK FUNCTIONS ---------------- */
+
+function startAttack(){
+
+    attackStarted = true;
+
+    addLog(
+    "WARNING : Malware attack initiated",
+    "alert"
+    );
+
+    document.getElementById("threatLevel").innerHTML =
+    "HIGH";
+
+    document.getElementById("threatLevel").className =
+    "red";
+
+    document.getElementById("requestStatus").innerHTML =
+    "REQUEST SENT";
+
+    document.getElementById("requestStatus").className =
+    "orange";
+
+    updateViews(
+
+    "Sending malicious payload to target...",
+
+
+    "Inspecting suspicious network packet...",
+
+
+    "Incoming external connection detected..."
+
+    );
+}
+
+function startPhishing(){
+
+    attackStarted = true;
+
+    addLog(
+    "WARNING : Phishing request generated",
+    "alert"
+    );
+
+    updateViews(
+
+    "Sending fake login email...",
+
+
+    "Analyzing email traffic...",
+
+
+    "User received suspicious email..."
+
+    );
+
+    document.getElementById("threatLevel").innerHTML =
+    "MEDIUM";
+
+    document.getElementById("threatLevel").className =
+    "orange";
+}
+
+function activateFirewall(){
+
+    firewallEnabled = true;
+
+    firewallShield.visible = true;
+
+    addLog(
+    "Firewall protection activated",
+    "success"
+    );
+
+    document.getElementById("firewallStatus").innerHTML =
+    "ON";
+
+    document.getElementById("firewallStatus").className =
+    "green";
+
+    updateViews(
+
+    "Connection request sent...",
+
+
+    "Firewall scanning packets...",
+
+
+    "Secure protection enabled"
+
+    );
+}
+
+function resetSimulation(){
+
+    firewallEnabled = false;
+
+    attackStarted = false;
+
+    packet.position.x = -10;
+
+    firewallShield.visible = false;
+
+    document.getElementById("firewallStatus").innerHTML =
+    "OFF";
+
+    document.getElementById("firewallStatus").className =
+    "red";
+
+    document.getElementById("threatLevel").innerHTML =
+    "LOW";
+
+    document.getElementById("threatLevel").className =
+    "green";
+
+    document.getElementById("requestStatus").innerHTML =
+    "WAITING";
+
+    document.getElementById("requestStatus").className =
+    "green";
+
+    document.getElementById("dataStatus").innerHTML =
+    "SECURE";
+
+    document.getElementById("dataStatus").className =
+    "green";
+
+    document.getElementById("logs").innerHTML =
+    "[SYSTEM] Monitoring Restarted...";
+
+    updateViews(
+
+    "Idle...",
+
+
+    "Monitoring traffic...",
+
+
+    "Secure connection..."
+
+    );
+}
+
+/* ---------------- ANIMATION LOOP ---------------- */
+
+function animate(){
+
+    requestAnimationFrame(animate);
+
+    hacker.rotation.y += 0.01;
+
+    router.rotation.y += 0.01;
+
+    user.rotation.y += 0.01;
+
+    firewallShield.rotation.x += 0.03;
+    firewallShield.rotation.y += 0.03;
+
+    /* PACKET MOVEMENT */
+
+    if(attackStarted){
+
+        packet.position.x += 0.10;
+
+        /* FIREWALL BLOCK */
+
+        if(
+        firewallEnabled &&
+        packet.position.x > -1 &&
+        packet.position.x < 1
+        ){
+
+            addLog(
+            "SUCCESS : Firewall rejected request",
+            "success"
+            );
+
+            document.getElementById("requestStatus").innerHTML =
+            "DECLINED";
+
+            document.getElementById("requestStatus").className =
+            "red";
+
+            updateViews(
+
+            "Attack request failed...",
+
+
+            "Malicious packet blocked successfully...",
+
+
+            "Unauthorized request denied..."
+
+            );
+
+            packet.position.x = -10;
+
+            attackStarted = false;
+        }
+
+        /* USER ACCEPTED */
+
+        if(packet.position.x > 10){
+
+            addLog(
+            "ALERT : Request accepted by user system",
+            "alert"
+            );
+
+            document.getElementById("requestStatus").innerHTML =
+            "ACCEPTED";
+
+            document.getElementById("requestStatus").className =
+            "orange";
+
+            document.getElementById("dataStatus").innerHTML =
+            "COMPROMISED";
+
+            document.getElementById("dataStatus").className =
+            "red";
+
+            updateViews(
+
+            "Payload delivered successfully...",
+
+
+            "Request forwarded to target system...",
+
+
+            "Malicious connection accepted!"
+
+            );
+
+            packet.position.x = -10;
+
+            attackStarted = false;
+        }
+    }
+
+    renderer.render(scene,camera);
+}
+
+animate();
+
+/* ---------------- RESPONSIVE ---------------- */
+
+window.addEventListener("resize",()=>{
+
+    camera.aspect =
+    window.innerWidth/window.innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+    );
+
+});
+
+</script>
+
+</body>
+</html>
